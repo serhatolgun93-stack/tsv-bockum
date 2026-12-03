@@ -105,7 +105,12 @@ if (
     '\n\nÄnderungen speichern?'
   );
 
-  if (!bestaetigt) return;
+  if (!bestaetigt) {
+  form.elements.name.value = original.name;
+  form.elements.aktiv.checked = original.aktiv;
+  adminMessage('Änderungen abgebrochen. Ursprüngliche Daten wiederhergestellt.');
+  return;
+  }
 }
 const button=form.querySelector('button[type=submit]');button.disabled=true;adminMessage('Änderungen werden gespeichert …');try{const updated=await sbRequest('/rest/v1/mannschaften?id=eq.'+id,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(update)});if(!Array.isArray(updated)||updated.length!==1)throw Error('Änderung konnte nicht bestätigt werden');Object.assign(original,updated[0]);adminMessage('Mannschaft „'+original.kuerzel+'“ erfolgreich in Supabase gespeichert. Hinweis: Die öffentliche App zeigt aktuell noch die bisherigen lokalen Stammdaten.');}catch(e){adminMessage('Speichern fehlgeschlagen: '+e.message,true)}finally{button.disabled=false}}
 let adminPersons=[];
@@ -133,7 +138,13 @@ if (id) {
       '\n\nÄnderungen speichern?'
     );
 
-    if (!bestaetigt) return;
+   
+  if (!bestaetigt) {
+    adminSelectPerson();
+    adminMessage('Änderungen abgebrochen. Ursprüngliche Daten wiederhergestellt.');
+  return;
+  }
+  
   }
 }
 const button=form.querySelector('button[type=submit]');button.disabled=true;adminMessage('Ansprechpartner wird gespeichert …');try{const path=id?'/rest/v1/team_personen?id=eq.'+id:'/rest/v1/team_personen';const result=await sbRequest(path,{method:id?'PATCH':'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(data)});if(!Array.isArray(result)||result.length!==1)throw Error('Speichern konnte nicht bestätigt werden');await adminLoadPersons();document.getElementById('adminPersonSelect').value=String(result[0].id);adminSelectPerson();adminLoadStats();adminMessage('Ansprechpartner erfolgreich gespeichert. Öffentliche Teamprofile werden noch nicht aus Supabase geladen.')}catch(e){adminMessage('Speichern fehlgeschlagen: '+e.message,true)}finally{button.disabled=false}}
