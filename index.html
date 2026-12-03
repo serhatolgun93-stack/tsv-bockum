@@ -123,6 +123,7 @@ if (id) {
   const original = adminPersons.find(p => Number(p.id) === id);
 
   if (original && (
+    Number(original.mannschaft_id) !== Number(data.mannschaft_id) || 
     original.name !== data.name ||
     original.rolle !== data.rolle ||
     (original.telefon || null) !== data.telefon ||
@@ -133,6 +134,14 @@ if (id) {
       'Ansprechpartner wirklich ändern?\n\n' +
       'Name: ' + original.name + ' → ' + data.name + '\n' +
       'Rolle: ' + original.rolle + ' → ' + data.rolle + '\n' +
+      'Mannschaft: ' +
+      (adminTeams.find(t => Number(t.id) === Number(original.mannschaft_id))?.name || original.mannschaft_id) +
+      ' → ' +
+      (adminTeams.find(t => Number(t.id) === Number(data.mannschaft_id))?.name || data.mannschaft_id) + '\n' +
+      'Telefon: ' + (original.telefon || 'Nicht angegeben') +
+      ' → ' + (data.telefon || 'Nicht angegeben') + '\n' +
+      'E-Mail: ' + (original.email || 'Nicht angegeben') +
+      ' → ' + (data.email || 'Nicht angegeben') + '\n' +
       'Status: ' + (original.aktiv ? 'Aktiv' : 'Inaktiv') +
       ' → ' + (data.aktiv ? 'Aktiv' : 'Inaktiv') +
       '\n\nÄnderungen speichern?'
