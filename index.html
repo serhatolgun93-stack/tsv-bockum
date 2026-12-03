@@ -119,8 +119,10 @@ function adminRenderPersons(){const select=document.getElementById('adminPersonS
 function adminSelectPerson(){const id=document.getElementById('adminPersonSelect').value;const p=adminPersons.find(x=>String(x.id)===id);const form=document.getElementById('adminPersonForm');form.elements.id.value=p?.id||'';form.elements.name.value=p?.name||'';form.elements.rolle.value=p?.rolle||'Trainer';form.elements.telefon.value=p?.telefon||'';form.elements.email.value=p?.email||'';form.elements.aktiv.checked=p?.aktiv??true;form.hidden=!Number(document.getElementById('adminPersonTeam').value)}
 async function adminSavePerson(ev){ev.preventDefault();if(!adminVerified)return;const form=ev.currentTarget,teamId=Number(document.getElementById('adminPersonTeam').value),id=Number(form.elements.id.value);if(!teamId||!adminTeams.some(t=>t.id===teamId))return;const data={mannschaft_id:teamId,name:form.elements.name.value.trim(),rolle:form.elements.rolle.value,telefon:form.elements.telefon.value.trim()||null,email:form.elements.email.value.trim()||null,aktiv:form.elements.aktiv.checked};if(!data.name){adminMessage('Bitte einen Namen eingeben.',true);return}
 
-if (id) {
-  const original = adminPersons.find(p => Number(p.id) === id);
+if (!original) {
+  adminMessage('Speichern abgebrochen: Ursprüngliche Ansprechpartnerdaten nicht gefunden. Bitte den Adminbereich neu laden.', true);
+  return;
+  }
 
   if (original && (
     Number(original.mannschaft_id) !== Number(data.mannschaft_id) || 
