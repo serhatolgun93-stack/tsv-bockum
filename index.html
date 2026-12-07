@@ -92,12 +92,76 @@ async function adminLoadStats(){try{const [teams,sessions,persons]=await Promise
 let adminTeams=[];
 async function adminLoadTeams(){try{adminTeams=await sbRequest('/rest/v1/mannschaften?select=id,kuerzel,name,liga,aktiv&order=kuerzel.asc');const sel=document.getElementById('adminTeamSelect');if(!sel)return;sel.innerHTML='<option value="">Mannschaft auswählen</option>'+adminTeams.map(t=>'<option value="'+t.id+'">'+esc(t.kuerzel)+' – '+esc(t.name)+'</option>').join('');const ps=document.getElementById('adminPersonTeam');if(ps)ps.innerHTML='<option value="">Mannschaft auswählen</option>'+adminTeams.map(t=>'<option value="'+t.id+'">'+esc(t.kuerzel)+' – '+esc(t.name)+'</option>').join('');const ss=document.getElementById('adminSessionTeam');if(ss)ss.innerHTML='<option value="">Mannschaft auswählen</option>'+adminTeams.map(t=>'<option value="'+t.id+'">'+esc(t.kuerzel)+' – '+esc(t.name)+'</option>').join('');adminMessage('Mannschaften geladen. Wähle eine Mannschaft zum Bearbeiten.')}catch(e){adminMessage('Mannschaften konnten nicht geladen werden: '+e.message,true)}}
 function adminSelectTeam(){const id=Number(document.getElementById('adminTeamSelect').value),t=adminTeams.find(x=>x.id===id),form=document.getElementById('adminTeamForm');form.hidden=!t;if(!t)return;form.elements.id.value=t.id;form.elements.kuerzel.value=t.kuerzel;form.elements.name.value=t.name;form.elements.aktiv.checked=t.aktiv;adminMessage('Änderungen werden erst mit „Speichern“ übernommen.');}
-async function adminSaveTeam(ev){ev.preventDefault();if(!adminVerified)return;const form=ev.currentTarget,id=Number(form.elements.id.value),original=adminTeams.find(t=>t.id===id);if(!original)return;const update={name:form.elements.name.value.trim(),aktiv:form.elements.aktiv.checked};if(!update.name){adminMessage('Bitte einen Mannschaftsnamen eingeben.',true);return}const button=form.querySelector('button[type=submit]');button.disabled=true;adminMessage('Änderungen werden gespeichert …');try{const updated=await sbRequest('/rest/v1/mannschaften?id=eq.'+id,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(update)});if(!Array.isArray(updated)||updated.length!==1)throw Error('Änderung konnte nicht bestätigt werden');Object.assign(original,updated[0]);adminMessage('Mannschaft „'+original.kuerzel+'“ erfolgreich in Supabase gespeichert. Hinweis: Die öffentliche App zeigt aktuell noch die bisherigen lokalen Stammdaten.');}catch(e){adminMessage('Speichern fehlgeschlagen: '+e.message,true)}finally{button.disabled=false}}
+async function adminSaveTeam(ev){ev.preventDefault();if(!adminVerified)return;const form=ev.currentTarget,id=Number(form.elements.id.value),original=adminTeams.find(t=>t.id===id);if(!original)return;const update={name:form.elements.name.value.trim(),aktiv:form.elements.aktiv.checked};if(!update.name){adminMessage('Bitte einen Mannschaftsnamen eingeben.',true);return}
+if (
+  original.name !== update.name ||
+  original.aktiv !== update.aktiv
+) {
+  const bestaetigt = confirm(
+    'Mannschaft wirklich ändern?\n\n' +
+    'Name: ' + original.name + ' → ' + update.name + '\n' +
+    'Status: ' + (original.aktiv ? 'Aktiv' : 'Inaktiv') +
+    ' → ' + (update.aktiv ? 'Aktiv' : 'Inaktiv') +
+    '\n\nÄnderungen speichern?'
+  );
+
+  if (!bestaetigt) {
+  form.elements.name.value = original.name;
+  form.elements.aktiv.checked = original.aktiv;
+  adminMessage('Änderungen abgebrochen. Ursprüngliche Daten wiederhergestellt.');
+  return;
+  }
+}
+const button=form.querySelector('button[type=submit]');button.disabled=true;adminMessage('Änderungen werden gespeichert …');try{const updated=await sbRequest('/rest/v1/mannschaften?id=eq.'+id,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(update)});if(!Array.isArray(updated)||updated.length!==1)throw Error('Änderung konnte nicht bestätigt werden');Object.assign(original,updated[0]);adminMessage('Mannschaft „'+original.kuerzel+'“ erfolgreich in Supabase gespeichert. Hinweis: Die öffentliche App zeigt aktuell noch die bisherigen lokalen Stammdaten.');}catch(e){adminMessage('Speichern fehlgeschlagen: '+e.message,true)}finally{button.disabled=false}}
 let adminPersons=[];
 async function adminLoadPersons(){try{adminPersons=await sbRequest('/rest/v1/team_personen?select=id,mannschaft_id,name,rolle,telefon,email,aktiv&order=name.asc');adminRenderPersons()}catch(e){adminMessage('Ansprechpartner konnten nicht geladen werden: '+e.message,true)}}
 function adminRenderPersons(){const select=document.getElementById('adminPersonSelect');if(!select)return;const teamId=Number(document.getElementById('adminPersonTeam').value);const list=adminPersons.filter(p=>p.mannschaft_id===teamId);select.innerHTML=list.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' ('+esc(p.rolle)+')'+(p.aktiv?'':' – inaktiv')+'</option>').join('')+'<option value="new">+ Neuen Ansprechpartner hinzufügen</option>';select.value=list.length?String(list[0].id):'new';const overview=document.getElementById('adminPersonOverview');if(overview)overview.innerHTML=teamId?(list.length?'<strong>Vorhandene Ansprechpartner ('+list.length+'):</strong><ul>'+list.map(p=>'<li>'+esc(p.name)+' – '+esc(p.rolle)+(p.aktiv?'':' (inaktiv)')+'</li>').join('')+'</ul>':'Für diese Mannschaft sind keine Ansprechpartner hinterlegt.'):'Bitte zuerst eine Mannschaft auswählen.';adminSelectPerson()}
 function adminSelectPerson(){const id=document.getElementById('adminPersonSelect').value;const p=adminPersons.find(x=>String(x.id)===id);const form=document.getElementById('adminPersonForm');form.elements.id.value=p?.id||'';form.elements.name.value=p?.name||'';form.elements.rolle.value=p?.rolle||'Trainer';form.elements.telefon.value=p?.telefon||'';form.elements.email.value=p?.email||'';form.elements.aktiv.checked=p?.aktiv??true;form.hidden=!Number(document.getElementById('adminPersonTeam').value)}
-async function adminSavePerson(ev){ev.preventDefault();if(!adminVerified)return;const form=ev.currentTarget,teamId=Number(document.getElementById('adminPersonTeam').value),id=Number(form.elements.id.value);if(!teamId||!adminTeams.some(t=>t.id===teamId))return;const data={mannschaft_id:teamId,name:form.elements.name.value.trim(),rolle:form.elements.rolle.value,telefon:form.elements.telefon.value.trim()||null,email:form.elements.email.value.trim()||null,aktiv:form.elements.aktiv.checked};if(!data.name){adminMessage('Bitte einen Namen eingeben.',true);return}const button=form.querySelector('button[type=submit]');button.disabled=true;adminMessage('Ansprechpartner wird gespeichert …');try{const path=id?'/rest/v1/team_personen?id=eq.'+id:'/rest/v1/team_personen';const result=await sbRequest(path,{method:id?'PATCH':'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(data)});if(!Array.isArray(result)||result.length!==1)throw Error('Speichern konnte nicht bestätigt werden');await adminLoadPersons();document.getElementById('adminPersonSelect').value=String(result[0].id);adminSelectPerson();adminLoadStats();adminMessage('Ansprechpartner erfolgreich gespeichert. Öffentliche Teamprofile werden noch nicht aus Supabase geladen.')}catch(e){adminMessage('Speichern fehlgeschlagen: '+e.message,true)}finally{button.disabled=false}}
+async function adminSavePerson(ev){ev.preventDefault();if(!adminVerified)return;const form=ev.currentTarget,teamId=Number(document.getElementById('adminPersonTeam').value),id=Number(form.elements.id.value);if(!teamId||!adminTeams.some(t=>t.id===teamId))return;const data={mannschaft_id:teamId,name:form.elements.name.value.trim(),rolle:form.elements.rolle.value,telefon:form.elements.telefon.value.trim()||null,email:form.elements.email.value.trim()||null,aktiv:form.elements.aktiv.checked};if(!data.name){adminMessage('Bitte einen Namen eingeben.',true);return}
+
+if (id) {
+  const original = adminPersons.find(p => Number(p.id) === id);
+
+if (!original) {
+  adminMessage('Speichern abgebrochen: Ursprüngliche Ansprechpartnerdaten nicht gefunden. Bitte den Adminbereich neu laden.', true);
+  return;
+  }
+
+  if (original && (
+    Number(original.mannschaft_id) !== Number(data.mannschaft_id) || 
+    original.name !== data.name ||
+    original.rolle !== data.rolle ||
+    (original.telefon || null) !== data.telefon ||
+    (original.email || null) !== data.email ||
+    original.aktiv !== data.aktiv
+  )) {
+    const bestaetigt = confirm(
+      'Ansprechpartner wirklich ändern?\n\n' +
+      'Name: ' + original.name + ' → ' + data.name + '\n' +
+      'Rolle: ' + original.rolle + ' → ' + data.rolle + '\n' +
+      'Mannschaft: ' +
+      (adminTeams.find(t => Number(t.id) === Number(original.mannschaft_id))?.name || original.mannschaft_id) +
+      ' → ' +
+      (adminTeams.find(t => Number(t.id) === Number(data.mannschaft_id))?.name || data.mannschaft_id) + '\n' +
+      'Telefon: ' + (original.telefon || 'Nicht angegeben') +
+      ' → ' + (data.telefon || 'Nicht angegeben') + '\n' +
+      'E-Mail: ' + (original.email || 'Nicht angegeben') +
+      ' → ' + (data.email || 'Nicht angegeben') + '\n' +
+      'Status: ' + (original.aktiv ? 'Aktiv' : 'Inaktiv') +
+      ' → ' + (data.aktiv ? 'Aktiv' : 'Inaktiv') +
+      '\n\nÄnderungen speichern?'
+    );
+
+   
+  if (!bestaetigt) {
+    adminSelectPerson();
+    adminMessage('Änderungen abgebrochen. Ursprüngliche Daten wiederhergestellt.');
+  return;
+  }
+  
+  }
+}
+const button=form.querySelector('button[type=submit]');button.disabled=true;adminMessage('Ansprechpartner wird gespeichert …');try{const path=id?'/rest/v1/team_personen?id=eq.'+id:'/rest/v1/team_personen';const result=await sbRequest(path,{method:id?'PATCH':'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(data)});if(!Array.isArray(result)||result.length!==1)throw Error('Speichern konnte nicht bestätigt werden');await adminLoadPersons();document.getElementById('adminPersonSelect').value=String(result[0].id);adminSelectPerson();adminLoadStats();adminMessage('Ansprechpartner erfolgreich gespeichert. Öffentliche Teamprofile werden noch nicht aus Supabase geladen.')}catch(e){adminMessage('Speichern fehlgeschlagen: '+e.message,true)}finally{button.disabled=false}}
 let adminSessions=[];
 const adminDays=['','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 async function adminLoadSessions(){try{adminSessions=await sbRequest('/rest/v1/trainingseinheiten?select=id,mannschaft_id,wochentag,beginn,ende,trainingsplatz&order=wochentag.asc,beginn.asc');adminRenderSessions()}catch(e){adminMessage('Trainingszeiten konnten nicht geladen werden: '+e.message,true)}}
